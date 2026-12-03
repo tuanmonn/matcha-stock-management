@@ -18,7 +18,7 @@ const snap: Snapshot = {
   moves: [{ id: 'm0', product_id: 'p1', qty_delta: 10, kind: 'shipment', ref: 'l1', reason: '', at: '2026-10-01T00:00:00.000Z' }, mkMove(novSale), mkMove(octSale)],
   expenses: [], history: [], expiry: [{ id: 'e1', product_id: 'p1', expiry_date: '2027-10-01', cleared_at: null }],
   rates: { 2026: 25000 }, timeZone: 'America/New_York',
-  ledger: [], issues: [], transfers: [], etsy: { status: null },
+  ledger: [], issues: [], transfers: [], etsy: { status: null }, shopify: { status: null }, shopifyFees: [],
 };
 const exp: Expense = { id: 'x1', paid_by: 'my', spent_on: '2026-11-02', category: 'gift', amount: 1000, currency: 'USD', note: '' };
 const hist = (m: string, units: number, revenue: number, orders: number): HistoryRow => ({ id: 'h1', month: m, product_id: 'p1', channel: 'etsy', units, revenue, currency: 'USD', orders });

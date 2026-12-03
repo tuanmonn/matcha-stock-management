@@ -47,17 +47,18 @@ function amount(s: string, currency: Currency, label: string, min: number): numb
   return n < min ? fail(`${label} must be ${min === 0 ? '0 or more' : 'above 0'}.`) : n;
 }
 
-const CHANNELS = ['etsy', 'store', 'instagram'] as const;
+const CHANNELS = ['etsy', 'store', 'instagram', 'shopify'] as const;
 const payer = (f: FormData, k = 'paid_by', fallback = 'my'): Payer => oneOf(str(f, k) || fallback, ['my', 'ngoc'] as const, 'Paid by');
 const currency = (f: FormData, k: string): Currency => oneOf(str(f, k) || 'USD', ['USD', 'VND'], 'Currency');
 
-/** Etsy orders paid before the connection day are never imported, so those may be entered by hand. */
-export function manualEtsyBlocked(channel: string, status: string | null, soldOn: string | null, connectedDay: string | null): string | null {
-  if (channel !== 'etsy' || status !== 'connected') return null;
+/** Etsy and Shopify orders paid before the connection day are never imported, so those may be entered by hand. `status` is that channel's own. */
+export function manualBlocked(channel: string, status: string | null, soldOn: string | null, connectedDay: string | null): string | null {
+  const name = ({ etsy: 'Etsy', shopify: 'Shopify' } as Record<string, string>)[channel];
+  if (!name || status !== 'connected') return null;
   if (soldOn && connectedDay && soldOn < connectedDay) return null;
   return connectedDay
-    ? `Etsy orders from ${connectedDay} on are added automatically. Only earlier Etsy orders can be entered here.`
-    : 'Etsy is connected, so Etsy orders are added automatically.';
+    ? `${name} orders from ${connectedDay} on are added automatically. Only earlier ${name} orders can be entered here.`
+    : `${name} is connected, so ${name} orders are added automatically.`;
 }
 
 export function parseSale(f: FormData) {

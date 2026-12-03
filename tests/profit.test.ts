@@ -42,3 +42,13 @@ test('running total accumulates and marks shipment days', () => {
   expect(run.map(p => p.shipment)).toEqual([false, false, true, false]);
   expect(runningTotal(days.slice(0, 1), ['2026-11-20'], true)[0].shipment).toBe(true);
 });
+test('shopify fees hit only the shopify channel and the shop', () => {
+  const out = summarize([sale({ channel: 'shopify' }), sale({ orderId: 'o2', channel: 'etsy' })], [{ day: '2026-11-05', amount: 300, kind: 'fee', channel: 'shopify' }], w);
+  expect(out.byChannel.shopify.profit).toBe(3000 - 300); expect(out.byChannel.shopify.fees).toBe(300);
+  expect(out.byChannel.etsy.profit).toBe(3000); expect(out.byChannel.store.profit).toBe(0);
+  expect(out.shop.fees).toBe(300);
+});
+test('shopify fees never reach etsy or a sku', () => {
+  const out = summarize([sale({ channel: 'etsy' })], [{ day: '2026-11-05', amount: 300, kind: 'fee', channel: 'shopify' }, { day: '2026-11-05', amount: 500, kind: 'fee', channel: 'etsy', productId: 'p1' }], w);
+  expect(out.byChannel.etsy.fees).toBe(500); expect(out.bySku.p1.fees).toBe(500);
+});

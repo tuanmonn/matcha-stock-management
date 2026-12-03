@@ -18,6 +18,8 @@ export function settle(s: Snapshot, tz: string, year: number) {
   for (const h of s.history) moneyIn += usd(h.revenue, h.currency, h.month);
   // Ledger amounts are negative for charges; refunds are positive. Etsy takes these before paying Ngoc.
   for (const l of s.ledger) if (l.category !== 'ignore') moneyIn += usd(l.amount, l.currency, day(l.at));
+  // Shopify Payments fees are positive costs, taken before Shopify pays out.
+  for (const f of s.shopifyFees) moneyIn -= usd(f.amount, f.currency, day(f.at));
 
   const paid = { my: 0, ngoc: 0 };
   for (const sh of s.shipments) {

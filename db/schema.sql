@@ -148,9 +148,9 @@ create table if not exists transfers (
 );
 
 alter table sales drop constraint if exists sales_channel_check;
-alter table sales add constraint sales_channel_check check (channel in ('etsy','store','instagram'));
+alter table sales add constraint sales_channel_check check (channel in ('etsy','store','instagram','shopify'));
 alter table monthly_history drop constraint if exists monthly_history_channel_check;
-alter table monthly_history add constraint monthly_history_channel_check check (channel in ('etsy','store','instagram'));
+alter table monthly_history add constraint monthly_history_channel_check check (channel in ('etsy','store','instagram','shopify'));
 
 create table if not exists sync_runs (
   id uuid primary key default gen_random_uuid(),
@@ -173,3 +173,27 @@ alter table transfers add column if not exists recorded_at timestamptz;
 alter table transfers alter column recorded_at set default now();
 
 alter table settings add column if not exists telegram_chat_id text;
+
+alter table sync_issues drop constraint if exists sync_issues_kind_check;
+alter table sync_issues add constraint sync_issues_kind_check check (kind in ('mismatch','unknown_listing','etsy_error','shopify_error'));
+
+alter table sales add column if not exists shopify_order_id text;
+alter table sales add column if not exists shopify_line_id text unique;
+
+alter table settings add column if not exists shopify_access_token text;
+alter table settings add column if not exists shopify_refresh_token text;
+alter table settings add column if not exists shopify_expires_at timestamptz;
+alter table settings add column if not exists shopify_status text check (shopify_status in ('connected','reconnect'));
+alter table settings add column if not exists shopify_connected_at timestamptz;
+alter table settings add column if not exists shopify_oauth_state text;
+alter table settings add column if not exists shopify_oauth_started_at timestamptz;
+alter table settings add column if not exists shopify_location_id text;
+
+create table if not exists shopify_fees (
+  fee_id text primary key,
+  order_id text not null,
+  at timestamptz not null,
+  amount bigint not null,
+  currency text not null check (currency in ('USD','VND')),
+  recorded_at timestamptz default now()
+);

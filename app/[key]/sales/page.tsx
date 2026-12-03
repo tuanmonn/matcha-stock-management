@@ -28,7 +28,7 @@ export default async function SalesPage({ params }: { params: Promise<{ key: str
           {s.sales.map(x => (
             <tr key={x.id}>
               <td>{dayKey(x.sold_at, tz)}</td><td>{x.channel}</td><td>{sku.get(x.product_id)}</td><td className="n">{x.qty}</td><td className="n">{money(x.unit_price, x.currency)}</td>
-              <td>{x.etsy_transaction_id ? 'From Etsy' : <DeleteButton action={deleteSaleAction.bind(null, key, x.id)} ask="Delete this sale? Stock goes back up." />}</td>
+              <td>{x.etsy_transaction_id ? 'From Etsy' : x.shopify_line_id ? 'From Shopify' : <DeleteButton action={deleteSaleAction.bind(null, key, x.id)} ask="Delete this sale? Stock goes back up." />}</td>
             </tr>
           ))}
           {s.sales.length === 0 && <tr><td colSpan={6}>No sales yet.</td></tr>}
@@ -70,7 +70,7 @@ export default async function SalesPage({ params }: { params: Promise<{ key: str
       <ActionForm action={saveHistoryAction.bind(null, key)} submit="Save month">
         <div className="row"><label>Month<input type="month" name="month" required /></label></div>
         <div className="row"><label>Product{productSelect}</label></div>
-        <div className="row"><label>Channel<select name="channel"><option value="etsy">Etsy</option><option value="store">Store</option><option value="instagram">Instagram</option></select></label></div>
+        <div className="row"><label>Channel<select name="channel"><option value="etsy">Etsy</option><option value="store">Store</option><option value="instagram">Instagram</option><option value="shopify">Shopify</option></select></label></div>
         <div className="cols2">
           <div className="row"><label>Units sold<input name="units" inputMode="numeric" required /></label></div>
           <div className="row"><label>Orders<input name="orders" inputMode="numeric" required /></label></div>

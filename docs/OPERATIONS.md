@@ -74,6 +74,24 @@ The user's shell doesn't load Node by default, so start every Node or npm comman
 - **Daily cron.** `/etsy/daily` runs at 06:15 UTC (`vercel.json`; 13:15 Vietnam), just after Texas midnight in both CST and CDT and after Etsy's daily ~05:23 UTC ads charge, so the store day and the ads fee settle before the owner's morning check (Hobby crons may fire anytime within the hour). It does: token, catch-up (paid and canceled receipts, 7 days), ledger import, then mismatch check. **Sync now** in Settings runs the same job. Each run is saved in `sync_runs` and shown on the Activity page. Rows in sales, stock moves, Etsy ledger, expenses, shipments and transfers carry `recorded_at` (NULL = saved before 19 Nov 2026), which feeds that page.
 - **Telegram** (`lib/telegram.ts`). The owner gets a message for each new Etsy sale and each canceled order, sent from `importReceipt` and `cancelReceipt`. It does nothing until `TELEGRAM_BOT_TOKEN` and `settings.telegram_chat_id` both exist, and a Telegram failure never blocks an import. Only newly inserted sales notify, so webhook repeats and the daily catch-up don't resend. To link or re-link, send the bot a message and press **Link Telegram and send test** in Settings.
 
+## Shopify integration facts
+
+- **Step 1 of 2** (plan `docs/superpowers/plans/2026-12-03-shopify-sync.md`). Shopify orders come in, and the app pushes its stock to Shopify. Step 2 (push to Etsy, FR-07/08) is still backlog.
+- **App and API.**
+  - A Dev Dashboard app with OAuth authorization code and expiring offline tokens. Access tokens last ~1 hour; refresh tokens last 90 days and rotate on every refresh. The same compare-and-set rule as Etsy applies (`lib/shopify/client.ts` `getAccessToken`).
+  - Admin GraphQL `2026-10`.
+  - Scopes: `read_orders,read_products,read_inventory,write_inventory,read_locations`.
+- **Env:** `SHOPIFY_SHOP` (`*.myshopify.com`), `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` and `SHOPIFY_REDIRECT_URI` (`https://lemon-umai-inventory.vercel.app/shopify/callback`). Shopify does nothing until all four are set.
+- **Connect** (Settings) saves tokens, finds the first location, and subscribes `ORDERS_PAID` and `ORDERS_CANCELLED` to `/shopify/webhook` through the API. No portal step. Webhooks are verified with the client secret.
+- **SKUs** must equal the app SKUs (`landing-page/shopify/products.csv` is checked by `check-products.mjs`). A Shopify SKU the app doesn't know becomes a `mismatch` issue `shopify:<sku>`.
+- **Stock push.**
+  - `pushStock` sets absolute `available` numbers for all known SKUs, with `changeFromQuantity: null` and a fresh `@idempotent` key.
+  - It runs after every stock-changing action, Etsy import, Shopify webhook, daily run and Sync now.
+  - It never throws into the caller.
+- **Fees.** Shopify Payments fees come from `order.transactions.fees` and are stored once each in `shopify_fees`. They may land a day late, through the daily catch-up. They count against the Shopify channel only.
+- **Daily.** `/etsy/daily` also runs the Shopify token refresh, a 7-day catch-up and the stock push. A Shopify failure never stops the Etsy part.
+- **Never place test orders on a store connected to production.** They become real sales. Switch to the real store by changing `SHOPIFY_SHOP` (and redeploying), then pressing Connect again. The cut-off restarts.
+
 ## Money rules confirmed against Etsy (October 2026 statement)
 
 - **Fees and Marketing** match Etsy to the cent.

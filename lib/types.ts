@@ -1,4 +1,4 @@
-export type Channel = 'etsy' | 'store' | 'instagram';
+export type Channel = 'etsy' | 'store' | 'instagram' | 'shopify';
 export type Currency = 'USD' | 'VND';
 /** year -> VND per USD */
 export type Rates = Record<number, number>;
@@ -17,6 +17,7 @@ export type ShipmentLine = {
 export type Sale = {
   id: string; channel: Channel; sold_at: string; product_id: string; qty: number;
   unit_price: number; discount: number; currency: Currency; etsy_receipt_id: string | null; etsy_transaction_id: string | null;
+  shopify_order_id?: string | null; shopify_line_id?: string | null;
 };
 export type StockMove = {
   id: string; product_id: string; qty_delta: number; kind: 'shipment' | 'sale' | 'correction';
@@ -32,6 +33,8 @@ export type LedgerRow = {
   entry_id: string; at: string; category: 'fee' | 'ads' | 'ignore' | 'uncategorized'; amount: number;
   currency: Currency; product_id: string | null; ledger_type: string;
 };
-export type SyncIssue = { id: string; kind: 'mismatch' | 'unknown_listing' | 'etsy_error'; ref: string; detail: string; created_at: string };
+export type SyncIssue = { id: string; kind: 'mismatch' | 'unknown_listing' | 'etsy_error' | 'shopify_error'; ref: string; detail: string; created_at: string };
+/** A Shopify Payments fee; amount is USD cents, positive = cost. */
+export type ShopifyFee = { fee_id: string; at: string; amount: number; currency: Currency };
 /** Money Ngoc has already sent to My, in whole Vietnamese dong (what lands in My's account). */
 export type Transfer = { id: string; sent_on: string; amount: number; note: string };

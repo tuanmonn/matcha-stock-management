@@ -7,7 +7,7 @@ export type SaleLine = {
   day: string; channel: Channel; productId: string; orderId: string;
   qty: number; revenue: number; cogs: number; orders?: number; hist?: true;
 };
-export type CostLine = { day: string; amount: number; kind: 'stock' | 'packaging' | 'gift' | 'fee' | 'ads'; productId?: string };
+export type CostLine = { day: string; amount: number; kind: 'stock' | 'packaging' | 'gift' | 'fee' | 'ads'; productId?: string; channel?: Channel };
 export type Totals = {
   revenue: number; cogs: number; stock: number; packaging: number; gifts: number; fees: number; ads: number; profit: number;
   margin: number | null; units: number; orders: number;
@@ -47,9 +47,10 @@ export function summarize(sales: SaleLine[], costs: CostLine[], w: Window) {
   return {
     shop: totals(ss, cs, true),
     byChannel: {
-      etsy: totals(ss.filter(s => s.channel === 'etsy'), fees),
+      etsy: totals(ss.filter(s => s.channel === 'etsy'), fees.filter(c => c.channel !== 'shopify')),
       store: totals(ss.filter(s => s.channel === 'store'), []),
       instagram: totals(ss.filter(s => s.channel === 'instagram'), []),
+      shopify: totals(ss.filter(s => s.channel === 'shopify'), cs.filter(c => c.kind === 'fee' && c.channel === 'shopify')),
     } as Record<Channel, Totals>,
     bySku,
   };

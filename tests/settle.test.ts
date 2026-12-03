@@ -4,7 +4,7 @@ import type { Snapshot } from '@/lib/data';
 
 // Revenue $1,000; My paid $600 for a shipment, Ngoc paid a $100 expense.
 const base = {
-  products: [], moves: [], expiry: [], issues: [], etsy: { status: null }, history: [], ledger: [], transfers: [],
+  products: [], moves: [], expiry: [], issues: [], etsy: { status: null }, shopify: { status: null }, shopifyFees: [], history: [], ledger: [], transfers: [],
   rates: { 2026: 25000 }, timeZone: 'America/Chicago',
   sales: [{ id: 's', channel: 'store', sold_at: '2026-11-05T15:00:00Z', product_id: 'p', qty: 10, unit_price: 10000, discount: 0, currency: 'USD', etsy_receipt_id: null, etsy_transaction_id: null }],
   shipments: [{ id: 'sh', paid_by: 'my', freight_paid_by: 'my', received_on: '2026-10-01', freight_amount: 10000, freight_currency: 'USD', note: '' }],

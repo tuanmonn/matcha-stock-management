@@ -36,6 +36,7 @@ function Todo({ warnings, name, s, uncategorizedCents, keyValue }: { warnings: W
     return { tone: 'Soon', text: `${n}: Only ${w.stock} left`, href: `${base}/shipments`, cta: 'Add shipment' };
   });
   if (s.etsy.status === 'reconnect') items.push({ tone: 'Urgent', text: 'Etsy access ended. Reconnect in Settings. Until then, record Etsy orders on the sale screen.', href: `${base}/settings`, cta: 'Reconnect' });
+  if (s.shopify.status === 'reconnect') items.push({ tone: 'Urgent', text: 'Shopify access ended. Reconnect in Settings.', href: `${base}/settings`, cta: 'Reconnect' });
   for (const i of s.issues) items.push({ tone: 'Urgent', text: i.detail, href: `${base}/settings`, cta: 'Open settings', dismiss: i.id });
   if (uncategorizedCents > 0) items.push({ tone: 'FYI', text: `${formatUsd(uncategorizedCents)} of Etsy charges this period aren't sorted into fees or ads yet.` });
   if (items.length === 0) return null;
@@ -121,10 +122,10 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const empty = { revenue: 0, cogs: 0, stock: 0, packaging: 0, gifts: 0, fees: 0, ads: 0, profit: 0, margin: null, units: 0, orders: 0 } as Totals;
   const ids = new Set([...s.products.filter(p => p.active).map(p => p.id), ...Object.keys(d.current.bySku)]);
   const products = [...ids].map(id => [id, name.get(id) ?? id, d.current.bySku[id] ?? empty] as const).sort((a, b) => b[2].profit - a[2].profit);
-  const shared = d.current.byChannel.etsy.profit + d.current.byChannel.store.profit + d.current.byChannel.instagram.profit - cur.profit;
+  const shared = d.current.byChannel.etsy.profit + d.current.byChannel.store.profit + d.current.byChannel.instagram.profit + d.current.byChannel.shopify.profit - cur.profit;
   const sharedSku = Object.values(d.current.bySku).reduce((n, t) => n + t.profit, 0) - cur.profit;
-  const sharedNote = (v: number, by: string) => v !== 0 && <p className="muted">{by === 'channel' ? 'Etsy + Store + Instagram' : 'Products'} minus take-home: {formatUsd(v)}. That gap is shop costs and matcha shipments, less the cost of the matcha already sold.</p>;
-  const flow: [string, (t: Totals) => number][] = [['Matcha shipments', t => t.stock], ['Packaging', t => t.packaging], ['Gifts', t => t.gifts], ['Etsy fees', t => t.fees], ['Ads', t => t.ads]];
+  const sharedNote = (v: number, by: string) => v !== 0 && <p className="muted">{by === 'channel' ? 'Etsy + Store + Instagram + Shopify' : 'Products'} minus take-home: {formatUsd(v)}. That gap is shop costs and matcha shipments, less the cost of the matcha already sold.</p>;
+  const flow: [string, (t: Totals) => number][] = [['Matcha shipments', t => t.stock], ['Packaging', t => t.packaging], ['Gifts', t => t.gifts], ['Fees', t => t.fees], ['Ads', t => t.ads]];
   const rows = flow.filter(([, f]) => f(cur) !== 0 || (prev && f(prev) !== 0));
   const money = (v: number, cost = false) => `${cost && v !== 0 ? '−' : ''}${formatUsd(v)}`;
   const seg = (k: Range['kind'], text: string, href: string) => <Link className={`link${range.kind === k ? ' on' : ''}`} aria-current={range.kind === k ? 'page' : undefined} href={href}>{text}</Link>;
@@ -197,8 +198,8 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       </table></div>
       {sharedNote(sharedSku, 'product')}
 
-      <h2>Etsy and store</h2>
-      <div className="pair">{channel('Etsy', d.current.byChannel.etsy)}{channel('Store', d.current.byChannel.store)}{channel('Instagram', d.current.byChannel.instagram)}</div>
+      <h2>Channels</h2>
+      <div className="pair">{channel('Etsy', d.current.byChannel.etsy)}{channel('Store', d.current.byChannel.store)}{channel('Instagram', d.current.byChannel.instagram)}{channel('Shopify', d.current.byChannel.shopify)}</div>
       {sharedNote(shared, 'channel')}
     </>
   );

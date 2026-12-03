@@ -1,5 +1,5 @@
 import { describe, it, test, expect } from 'vitest';
-import { parseSale, manualEtsyBlocked, parseShipment, parseCorrection, parseExpense, parseHistory, parseProduct, parseRange, parseRate, parseTimeZone, parseTransfer, dropBlankLines } from '@/lib/forms';
+import { parseSale, manualBlocked, parseShipment, parseCorrection, parseExpense, parseHistory, parseProduct, parseRange, parseRate, parseTimeZone, parseTransfer, dropBlankLines } from '@/lib/forms';
 
 const uuid = '123e4567-e89b-42d3-a456-426614174000';
 const fd = (o: Record<string, string | string[]>) => {
@@ -55,19 +55,24 @@ test('backwards range falls back to month', () => expect(parseRange({ range: 'cu
 test('range over 366 days falls back to month', () => expect(parseRange({ range: 'custom', from: '2025-01-01', to: '2026-11-01' })).toEqual({ kind: 'month' }));
 test('unknown range falls back to month', () => expect(parseRange({ range: 'year' })).toEqual({ kind: 'month' }));
 
-describe('manualEtsyBlocked', () => {
+describe('manualBlocked', () => {
   const msg = 'Etsy orders from 2026-11-05 on are added automatically. Only earlier Etsy orders can be entered here.';
-  it('allows a sale before the connected day', () => expect(manualEtsyBlocked('etsy', 'connected', '2026-11-04', '2026-11-05')).toBeNull());
-  it('blocks a sale on the connected day', () => expect(manualEtsyBlocked('etsy', 'connected', '2026-11-05', '2026-11-05')).toBe(msg));
-  it('blocks a sale after the connected day', () => expect(manualEtsyBlocked('etsy', 'connected', '2026-11-06', '2026-11-05')).toBe(msg));
-  it('blocks when no date is given', () => expect(manualEtsyBlocked('etsy', 'connected', null, '2026-11-05')).toBe(msg));
+  it('allows a sale before the connected day', () => expect(manualBlocked('etsy', 'connected', '2026-11-04', '2026-11-05')).toBeNull());
+  it('blocks a sale on the connected day', () => expect(manualBlocked('etsy', 'connected', '2026-11-05', '2026-11-05')).toBe(msg));
+  it('blocks a sale after the connected day', () => expect(manualBlocked('etsy', 'connected', '2026-11-06', '2026-11-05')).toBe(msg));
+  it('blocks when no date is given', () => expect(manualBlocked('etsy', 'connected', null, '2026-11-05')).toBe(msg));
   it('allows when not connected', () => {
-    expect(manualEtsyBlocked('etsy', 'reconnect', '2026-11-06', '2026-11-05')).toBeNull();
-    expect(manualEtsyBlocked('etsy', null, '2026-11-06', null)).toBeNull();
+    expect(manualBlocked('etsy', 'reconnect', '2026-11-06', '2026-11-05')).toBeNull();
+    expect(manualBlocked('etsy', null, '2026-11-06', null)).toBeNull();
   });
   it('uses the fallback message without a connected day', () =>
-    expect(manualEtsyBlocked('etsy', 'connected', '2026-11-04', null)).toBe('Etsy is connected, so Etsy orders are added automatically.'));
-  it('always allows the store channel', () => expect(manualEtsyBlocked('store', 'connected', '2026-11-06', '2026-11-05')).toBeNull());
+    expect(manualBlocked('etsy', 'connected', '2026-11-04', null)).toBe('Etsy is connected, so Etsy orders are added automatically.'));
+  it('blocks Shopify once Shopify is connected, with its own name', () => {
+    expect(manualBlocked('shopify', 'connected', '2026-11-06', '2026-11-05')).toBe('Shopify orders from 2026-11-05 on are added automatically. Only earlier Shopify orders can be entered here.');
+    expect(manualBlocked('shopify', 'connected', '2026-11-04', '2026-11-05')).toBeNull();
+    expect(manualBlocked('shopify', null, '2026-11-06', null)).toBeNull();
+  });
+  it('always allows the store channel', () => expect(manualBlocked('store', 'connected', '2026-11-06', '2026-11-05')).toBeNull());
 });
 test('all time parsed', () => expect(parseRange({ range: 'all' })).toEqual({ kind: 'all' }));
 
