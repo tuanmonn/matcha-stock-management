@@ -130,6 +130,7 @@ export function pushStockAfter(f: typeof fetch = fetch) {
 }
 
 const HOOKS = ['ORDERS_PAID', 'ORDERS_CANCELLED'];
+export const webhookUri = () => new URL('/shopify/webhook', process.env.SHOPIFY_REDIRECT_URI).toString();
 
 /** Subscribes the webhook for each topic, skipping ones already pointing at this address so a reconnect adds no duplicates. */
 export async function subscribeWebhooks(uri: string, f: typeof fetch = fetch): Promise<void> {
@@ -138,7 +139,7 @@ export async function subscribeWebhooks(uri: string, f: typeof fetch = fetch): P
   for (const topic of HOOKS) {
     if (r.webhookSubscriptions.nodes.some((n) => n.topic === topic && n.uri === uri)) continue;
     const c = await gql<{ webhookSubscriptionCreate: { userErrors: { message: string }[] } }>(
-      `mutation($uri: URL!) { webhookSubscriptionCreate(topic: ${topic}, webhookSubscription: { uri: $uri, format: JSON }) { userErrors { message } } }`, { uri }, f);
+      `mutation($uri: String!) { webhookSubscriptionCreate(topic: ${topic}, webhookSubscription: { uri: $uri, format: JSON }) { userErrors { message } } }`, { uri }, f);
     const err = c.webhookSubscriptionCreate.userErrors[0];
     if (err) throw new Error(`Shopify webhook ${topic}: ${err.message}`);
   }
@@ -153,6 +154,8 @@ export async function runShopifyDaily(now: Date, f: typeof fetch = fetch): Promi
     ['token', async () => { await getAccessToken(now, f); return 'ok'; }],
     ['catchUp', async () => `${await catchUp(now, f)} new sales`],
     ['pushStock', async () => `${await pushStock(f)} SKUs set`],
+    // Retried daily: order webhooks need Shopify's protected customer data approval, which may come after connect.
+    ['webhooks', async () => { await subscribeWebhooks(webhookUri(), f); return 'ok'; }],
   ];
   const lines: string[] = [];
   for (const [name, run] of steps) {

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { sql } from '@/lib/db';
 import { exchangeCode, markConnected, verifyCallback } from '@/lib/shopify/client';
-import { findLocation, subscribeWebhooks } from '@/lib/shopify/sync';
+import { findLocation, subscribeWebhooks, webhookUri } from '@/lib/shopify/sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +26,11 @@ export async function GET(req: Request) {
     await sql`update settings set shopify_access_token = ${t.access_token}, shopify_refresh_token = ${t.refresh_token}, shopify_expires_at = ${expires},
       shopify_location_id = null, shopify_oauth_state = null, shopify_oauth_started_at = null where id = 1`;
     await findLocation();
-    await subscribeWebhooks(new URL('/shopify/webhook', req.url).toString());
+    try { await subscribeWebhooks(webhookUri()); } catch (e) {
+      // Not fatal: the daily sync imports orders anyway and retries the webhooks (same ref, so success resolves this).
+      const detail = `Shopify webhooks: ${(e as Error).message}. It will retry tomorrow, or press Sync now in Settings.`;
+      await sql`insert into sync_issues (kind, ref, detail) values ('shopify_error', 'shopify webhooks', ${detail}) on conflict (kind, ref) do update set detail = excluded.detail, resolved_at = null`;
+    }
     await markConnected();
     return Response.redirect(new URL(`/${process.env.APP_KEY}/settings`, req.url), 303);
   } catch (e) {

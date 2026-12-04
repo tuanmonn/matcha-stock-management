@@ -206,7 +206,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('shopify sync', () => {
     const created: string[] = [];
     const f = (async (_u: string, init: RequestInit) => {
       const b = JSON.parse(String(init.body)) as { query: string; variables: { uri?: string } };
-      if (b.query.includes('webhookSubscriptionCreate')) { created.push(/topic: (\w+)/.exec(b.query)![1] + ' ' + b.variables.uri); return data({ webhookSubscriptionCreate: { userErrors: [] } }); }
+      // Shopify types WebhookSubscriptionInput.uri as String; a URL! variable is refused (seen live).
+      if (b.query.includes('webhookSubscriptionCreate')) { expect(b.query).toContain('$uri: String!'); created.push(/topic: (\w+)/.exec(b.query)![1] + ' ' + b.variables.uri); return data({ webhookSubscriptionCreate: { userErrors: [] } }); }
       return data({ webhookSubscriptions: { nodes: [{ topic: 'ORDERS_PAID', uri }, { topic: 'ORDERS_CANCELLED', uri: 'https://old.test/x' }] } });
     }) as unknown as typeof fetch;
     await s.subscribeWebhooks(uri, f);
@@ -217,6 +218,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('shopify sync', () => {
     const goodShopify = (async (_u: string, init: RequestInit) => {
       const b = JSON.parse(String(init.body)) as { query: string };
       if (b.query.includes('orders(')) return data({ orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } });
+      if (b.query.includes('webhookSubscriptionCreate')) return data({ webhookSubscriptionCreate: { userErrors: [] } });
+      if (b.query.includes('webhookSubscriptions')) return data({ webhookSubscriptions: { nodes: [] } });
       return b.query.includes('inventorySetQuantities') ? data({ inventorySetQuantities: { userErrors: [] } }) : data({ productVariants: { nodes: [{ sku: 'M30', inventoryItem: { id: 'i1' } }] } });
     }) as unknown as typeof fetch;
 
@@ -226,7 +229,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('shopify sync', () => {
         return b.query.includes('orders(') ? json(500, {}) : goodShopify(_u, init);
       }) as unknown as typeof fetch;
       const lines = await s.runShopifyDaily(now, f);
-      expect(lines).toEqual(['Shopify token: ok', 'Shopify catchUp: Shopify 500 on graphql. It will retry tomorrow, or press Sync now in Settings.', 'Shopify pushStock: 1 SKUs set']);
+      expect(lines).toEqual(['Shopify token: ok', 'Shopify catchUp: Shopify 500 on graphql. It will retry tomorrow, or press Sync now in Settings.', 'Shopify pushStock: 1 SKUs set', 'Shopify webhooks: ok']);
       expect(await sql`select 1 from sync_issues where kind = 'shopify_error' and ref = 'shopify catchUp' and resolved_at is null`).toHaveLength(1);
       await s.runShopifyDaily(now, goodShopify);
       expect(await sql`select 1 from sync_issues where kind = 'shopify_error' and resolved_at is null`).toHaveLength(0);

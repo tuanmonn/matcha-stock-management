@@ -82,7 +82,10 @@ The user's shell doesn't load Node by default, so start every Node or npm comman
   - Admin GraphQL `2026-10`.
   - Scopes: `read_orders,read_products,read_inventory,write_inventory,read_locations`.
 - **Env:** `SHOPIFY_SHOP` (`*.myshopify.com`), `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` and `SHOPIFY_REDIRECT_URI` (`https://lemon-umai-inventory.vercel.app/shopify/callback`). Shopify does nothing until all four are set.
-- **Connect** (Settings) saves tokens, finds the first location, and subscribes `ORDERS_PAID` and `ORDERS_CANCELLED` to `/shopify/webhook` through the API. No portal step. Webhooks are verified with the client secret.
+- **Connect** (Settings) saves tokens, finds the first location, and subscribes `ORDERS_PAID` and `ORDERS_CANCELLED` to `/shopify/webhook` through the API. Webhooks are verified with the client secret.
+  - **Order webhooks need protected customer data access.** The owner requests it in the Dev Dashboard (Level 1 is enough; we read no names or addresses).
+  - Without it, Connect still succeeds and leaves a `shopify_error` issue, `shopify webhooks`. Orders arrive through the daily catch-up, and the daily sync and Sync now retry the subscription.
+  - `webhookSubscriptionCreate`'s `uri` is `String!`. A `URL!` variable is refused.
 - **SKUs** must equal the app SKUs (`landing-page/shopify/products.csv` is checked by `check-products.mjs`). A Shopify SKU the app doesn't know becomes a `mismatch` issue `shopify:<sku>`.
 - **Stock push.**
   - `pushStock` sets absolute `available` numbers for all known SKUs, with `changeFromQuantity: null` and a fresh `@idempotent` key.
