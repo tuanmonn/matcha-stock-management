@@ -1,7 +1,7 @@
 import { sql } from '@/lib/db';
 import { clearExpiries, deleteSale } from '@/lib/data';
-import { formatUsd } from '@/lib/money';
-import { notifySafely } from '@/lib/telegram';
+import { notifySafely, notifySale } from '@/lib/telegram';
+import { pushStockAfter, runShopifyDaily } from '@/lib/shopify/sync';
 import { etsyGet, getAccessToken } from '@/lib/etsy/client';
 import { receiptToSales, isCanceled, ledgerToRow, mismatches, type EtsyReceipt, type EtsyLedgerEntry, type EtsyListing, type IssueRow } from '@/lib/etsy/map';
 
@@ -36,7 +36,10 @@ const upsertIssue = (i: IssueRow) =>
 export async function cancelReceipt(receipt: EtsyReceipt, f: typeof fetch = fetch): Promise<number> {
   const rows = await sql`select id, qty from sales where etsy_receipt_id = ${String(receipt.receipt_id)}`;
   for (const r of rows) await deleteSale(r.id);
-  if (rows.length) await notifySafely(`↩️ Etsy order ${receipt.receipt_id} canceled. ${rows.reduce((n, r) => n + r.qty, 0)} items returned to stock.`, f);
+  if (rows.length) {
+    pushStockAfter();
+    await notifySafely(`↩️ Etsy order ${receipt.receipt_id} canceled. ${rows.reduce((n, r) => n + r.qty, 0)} items returned to stock.`, f);
+  }
   return rows.length;
 }
 
@@ -59,24 +62,8 @@ export async function importReceipt(receipt: EtsyReceipt, f: typeof fetch = fetc
   ]);
   // Each sale contributes two statements (sale insert, stock move); count the sale inserts that returned a row.
   const added = sales.filter((_, i) => res[i * 2].length > 0);
-  if (added.length) await notifySale(added, f);
+  if (added.length) { pushStockAfter(); await notifySale('Etsy', added, f); }
   return added.length;
-}
-
-async function notifySale(added: { product_id: string; qty: number; unit_price: number; discount: number }[], f: typeof fetch) {
-  const ids = [...new Set(added.map((x) => x.product_id))];
-  const rows = (await sql`select p.id, p.name, coalesce(sum(m.qty_delta), 0)::int as stock
-    from products p left join stock_moves m on m.product_id = p.id where p.id = any(${ids}::uuid[]) group by p.id`) as { id: string; name: string; stock: number }[];
-  const by = new Map(rows.map((r) => [r.id, r]));
-  const discount = added.reduce((n, x) => n + x.discount, 0);
-  const total = added.reduce((n, x) => n + x.qty * x.unit_price, 0) - discount;
-  await notifySafely([
-    '🛒 New Etsy sale',
-    ...added.map((x) => `${x.qty} × ${by.get(x.product_id)!.name} at ${formatUsd(x.unit_price)}`),
-    ...(discount ? [`Discount −${formatUsd(discount)}`] : []),
-    `Total ${formatUsd(total)}`,
-    `Stock left: ${rows.map((r) => `${r.name} ${r.stock}`).join(', ')}`,
-  ].join('\n'), f);
 }
 
 export async function fetchReceipt(receiptId: string, f: typeof fetch = fetch): Promise<EtsyReceipt> {
@@ -149,21 +136,21 @@ export async function checkMismatches(f: typeof fetch = fetch): Promise<number> 
   await sql.transaction([
     ...found.map((i) => sql`insert into sync_issues (kind, ref, detail) values ('mismatch', ${i.ref}, ${i.detail})
       on conflict (kind, ref) do update set detail = excluded.detail, resolved_at = null`),
-    sql`update sync_issues set resolved_at = now() where kind = 'mismatch' and resolved_at is null and ref <> all(${found.map((i) => i.ref)}::text[])`,
+    sql`update sync_issues set resolved_at = now() where kind = 'mismatch' and resolved_at is null and ref not like 'shopify:%' and ref <> all(${found.map((i) => i.ref)}::text[])`,
   ]);
   return found.length;
 }
 
 export async function runDaily(now: Date, f: typeof fetch = fetch, source: 'daily' | 'manual' = 'daily'): Promise<string[]> {
-  if ((await settings()).etsy_status !== 'connected') return ['Etsy not connected'];
+  const etsyOn = (await settings()).etsy_status === 'connected';
   const steps: [string, () => Promise<string>][] = [
     ['token', async () => { await getAccessToken(now, f); return 'ok'; }],
     ['catchUp', async () => `${await catchUp(now, f)} new sales`],
     ['importLedger', async () => `${await importLedger(now, f)} new ledger entries`],
     ['checkMismatches', async () => `${await checkMismatches(f)} mismatches`],
   ];
-  const lines: string[] = [];
-  for (const [name, run] of steps) {
+  const lines: string[] = etsyOn ? [] : ['Etsy not connected'];
+  for (const [name, run] of etsyOn ? steps : []) {
     try {
       lines.push(`${name}: ${await run()}`);
       await sql`update sync_issues set resolved_at = now() where kind = 'etsy_error' and ref = ${name} and resolved_at is null`;
@@ -174,6 +161,10 @@ export async function runDaily(now: Date, f: typeof fetch = fetch, source: 'dail
         on conflict (kind, ref) do update set detail = excluded.detail, resolved_at = null`;
     }
   }
+  // A Shopify failure is recorded in its own lines and never stops or fails the Etsy part above.
+  const shopify = await runShopifyDaily(now, f).catch((e) => [`Shopify: ${(e as Error).message}`]);
+  lines.push(...shopify);
+  if (!etsyOn && !shopify.length) return lines;
   await sql`insert into sync_runs (at, source, summary) values (${now.toISOString()}, ${source}, ${lines.join('. ')})`;
   return lines;
 }

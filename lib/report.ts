@@ -97,7 +97,7 @@ function build(s: Snapshot, tz: string, today: string, windows: { current: Windo
     const day = dayKey(sale.sold_at, tz);
     if (historyMonths.has(day.slice(0, 7)) || !inEither(day)) continue;
     saleLines.push({
-      day, channel: sale.channel, productId: sale.product_id, orderId: sale.etsy_receipt_id ?? sale.id, qty: sale.qty,
+      day, channel: sale.channel, productId: sale.product_id, orderId: sale.etsy_receipt_id ?? sale.shopify_order_id ?? sale.id, qty: sale.qty,
       revenue: toUsdCents(sale.qty * sale.unit_price - sale.discount, sale.currency, yearOf(day), s.rates), cogs: cogs[sale.id] ?? 0,
     });
   }
@@ -115,7 +115,12 @@ function build(s: Snapshot, tz: string, today: string, windows: { current: Windo
   for (const l of s.ledger) {
     const day = dayKey(l.at, tz);
     if ((l.category === 'fee' || l.category === 'ads') && inEither(day))
-      costs.push({ day, amount: ledgerUsd(l, day), kind: l.category, productId: l.product_id ?? undefined });
+      costs.push({ day, amount: ledgerUsd(l, day), kind: l.category, productId: l.product_id ?? undefined, channel: 'etsy' });
+  }
+  // Shopify Payments fees are shop-level costs of the Shopify channel; amount is already a positive cost.
+  for (const f of s.shopifyFees) {
+    const day = dayKey(f.at, tz);
+    if (inEither(day)) costs.push({ day, amount: toUsdCents(f.amount, f.currency, yearOf(day), s.rates), kind: 'fee', channel: 'shopify' });
   }
   const uncategorizedFeesCents = s.ledger.reduce((n, l) => {
     const day = dayKey(l.at, tz);

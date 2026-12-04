@@ -28,7 +28,7 @@ Etsy order packing stays outside the app: you tell your friend about each order,
 
 ## Functional requirements
 
-There are 27 requirements: 20 Must, 4 Should and 3 Won't for now (FR-07, FR-08 and FR-25, in the backlog), prioritized with MoSCoW. Update the Status column as work moves from Locked to Verified. You approved FR-04 and FR-06's 15-second target on 5 November 2026.
+There are 28 requirements: 21 Must, 4 Should and 3 Won't for now (FR-07, FR-08 and FR-25, in the backlog), prioritized with MoSCoW. Update the Status column as work moves from Locked to Verified. You approved FR-04 and FR-06's 15-second target on 5 November 2026.
 
 | ID | Area | Requirement | Priority | Acceptance check | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -59,6 +59,7 @@ There are 27 requirements: 20 Must, 4 Should and 3 Won't for now (FR-07, FR-08 a
 | FR-25 | Etsy sync | Remove refunded sales from revenue and profit; return units to stock only after you confirm they are sellable | Won't for now (backlog) | A test refund changes profit, and stock changes only after confirming | Locked |
 | FR-26 | History | Show an Activity page listing every recorded change (Etsy syncs and what they added, sales, Etsy fees and ads, corrections, expenses, shipments, transfers) with the time it was recorded, in the viewer's time zone. The dashboard shows the store date and the last Etsy sync | Should | After a sync or a new sale, the Activity page shows it and the dashboard names the last sync | Locked |
 | FR-27 | Alerts | Send a Telegram message for each new Etsy sale (items, total, stock left) and each canceled Etsy order, once per order | Should | A test message arrives after linking in Settings; a repeated Etsy notice sends nothing | Locked |
+| FR-28 | Shopify sync | Import paid Shopify orders as Shopify-channel sales (a cancelled order returns its stock), count Shopify Payments fees, and set Shopify's stock for each SKU to the app's stock after every stock change on any channel | Must | A paid order appears once with its fees; a sale on another channel lowers the Shopify quantity | Built, not yet connected |
 
 ## Business rules
 
@@ -144,6 +145,7 @@ Any change to a locked requirement gets a row here, newest first.
 | Date | Decision | Made by |
 | --- | --- | --- |
 | 24 Nov 2026 | Shop profit now subtracts all money spent (shipments received in full) instead of the cost of units sold, so stock bought but unsold lowers take-home (FR-14). "Where the money went" became a table, and the trend chart became a running total since the start with shipment days marked (FR-23). SKU and channel profit are unchanged. | Owner |
+| 3 Dec 2026 | The Shopify shop becomes a fourth channel (FR-28). The app is the single source of truth and pushes stock to Shopify. Pushing stock to Etsy stays as step 2 (FR-07/08). | Owner |
 | 19 Nov 2026 | Added an Activity page and a store-date and last-sync line on the dashboard (FR-26), because numbers changed during the day with no visible cause. The daily Etsy sync moved to about 13:15 Vietnam time, just after Texas midnight. A full change log of edits and deletes was declined for now. Telegram messages for each Etsy sale and cancellation added (FR-27), because the owner has no Etsy app access. | Owner |
 | 15 Nov 2026 | Cancellations come out of the backlog: a canceled Etsy order returns its units to stock automatically (FR-10). Refunds stay in the backlog as FR-25. Every screen gets a Refresh button for the iPhone home-screen app. | Owner |
 | 6 Nov 2026 | Dashboard gets a daily line chart (FR-23) and a week, month or custom date filter (FR-24); FR-16 now compares any selected range | Owner |

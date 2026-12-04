@@ -3,8 +3,9 @@ import { sql } from '@/lib/db';
 import { loadSnapshot } from '@/lib/data';
 import { US_ZONES } from '@/lib/forms';
 import { listActiveListings } from '@/lib/etsy/sync';
+import { shopifyConfigured } from '@/lib/shopify/client';
 import type { Product } from '@/lib/types';
-import { connectEtsyAction, linkTelegramAction, saveProductAction, setRateAction, setTimeZoneAction, syncNowAction } from '../actions';
+import { connectEtsyAction, connectShopifyAction, linkTelegramAction, saveProductAction, setRateAction, setTimeZoneAction, syncNowAction } from '../actions';
 import { ActionForm } from '../ui';
 
 export const dynamic = 'force-dynamic';
@@ -75,7 +76,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ key: 
       <form action={connectEtsyAction.bind(null, key)}>
         <button type="submit" className={s.etsy.status === 'connected' ? undefined : 'primary'}>{s.etsy.status === 'connected' ? 'Reconnect Etsy' : s.etsy.status === 'reconnect' ? 'Reconnect' : 'Connect Etsy'}</button>
       </form>
-      {s.etsy.status === 'connected' && <ActionForm action={syncNowAction.bind(null, key)} submit="Sync now"><></></ActionForm>}
+      {(s.etsy.status === 'connected' || s.shopify.status === 'connected') && <ActionForm action={syncNowAction.bind(null, key)} submit="Sync now"><></></ActionForm>}
+      </section>
+
+      <section className="panel">
+      <h2>Shopify</h2>
+      <p>{!shopifyConfigured() ? 'Not set up' : s.shopify.status === 'connected' ? 'Connected.' : s.shopify.status === 'reconnect' ? 'Shopify access ended. Reconnect.' : 'Not connected'}</p>
+      <p className="muted">The app reads Shopify orders and sets each SKU's stock count in Shopify to the app's number. Sync now runs it too.</p>
+      {shopifyConfigured() && <form action={connectShopifyAction.bind(null, key)}>
+        <button type="submit" className={s.shopify.status === 'connected' ? undefined : 'primary'}>{s.shopify.status === 'connected' ? 'Reconnect Shopify' : s.shopify.status === 'reconnect' ? 'Reconnect' : 'Connect Shopify'}</button>
+      </form>}
       </section>
 
       <section className="panel">
