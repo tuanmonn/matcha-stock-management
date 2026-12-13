@@ -52,7 +52,6 @@ details.sub { border: 1px solid var(--border); border-radius: 8px; padding: 0 12
 details.sub summary { min-height: 48px; display: flex; align-items: center; }
 details.sub form { margin-bottom: 12px; }
 .panel .tablewrap { margin-top: 16px; }
-.chartbox { max-width: 758px; }
 
 .tablewrap { overflow-x: auto; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; }
@@ -66,7 +65,6 @@ td input, td select { width: 100%; min-width: 80px; }
 .filters a.on { background: var(--green); color: #fff; border-color: var(--green); }
 .lines { display: grid; gap: 8px; }
 .line { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
-.chart { width: 100%; height: auto; display: block; }
 
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 nav a:focus-visible, nav .refresh:focus-visible { outline-color: #fff; }
@@ -106,7 +104,6 @@ td:first-child:has(+ td.n) { overflow-wrap: normal; }
 .kpi h3 { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.8125rem; }
 .spark { display: block; width: 100%; height: 28px; margin-top: 8px; }
 .bar.cost > span { background: var(--grey); }
-.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px 0 12px; vertical-align: -1px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 479px) { .pair { grid-template-columns: 1fr; } }
 .bar { height: 8px; border-radius: 4px; background: var(--green-soft); overflow: hidden; margin: 8px 0 4px; }

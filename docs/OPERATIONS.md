@@ -66,8 +66,8 @@ The user's shell doesn't load Node by default, so start every Node or npm comman
   - Manual Etsy sales are allowed only before that day.
   - Reconnecting after lost access resets it, so hand-entered gap sales aren't imported twice.
 - **Fee map (`lib/etsy/map.ts` `categorize`)** is built from the shop's real ledger types. Unknown types land as `uncategorized`, show a dashboard warning, and need a map entry plus a `update etsy_ledger set category=…` for stored rows.
-  - Fees include `shipping_transaction`, `tax_seller_services` and `seller_onboarding_fee`.
-  - Ignored: `PAYMENT_GROSS`, `DISBURSE2`, `sales_tax`, `shipping_labels` and `seller_onboarding_fee_payment`.
+  - Fees include `shipping_transaction`, `tax_seller_services` and `seller_onboarding_fee`. Fee credits from refunds (`transaction_refund`, `shipping_transaction_refund`, `tax_seller_services_refund`, `renew_sold_auto_refund`, `REFUND_PROCESSING_FEE`) are fees too, and `offsite_ads_fee_refund` is ads.
+  - Ignored: `PAYMENT_GROSS`, `DISBURSE2`, `sales_tax`, `shipping_labels`, `seller_onboarding_fee_payment`, and the refunded payment and its sales tax (`REFUND_GROSS`, `sales_tax_refund`).
 - **Fee to SKU links** are set at import time. After backfilling sales, link existing rows by `reference_type` `transaction` (via `sales.etsy_transaction_id`) or `receipt` (when all of that receipt's sales are one product).
 - **Tokens.** Access tokens last 1 hour, and refresh tokens rotate on every refresh. Refresh only through the app's compare-and-set path (`getAccessToken`) or an equivalent conditional `update … where etsy_refresh_token = <old>`. A careless refresh logs the live site out.
 - **Webhook.** `order.paid` was registered in Etsy's Webhook portal on 10 November 2026 and is verified, with signed test messages giving 200 and unsigned ones 401. `order.canceled` is handled by the same route and must be registered in the portal too.

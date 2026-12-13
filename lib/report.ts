@@ -3,8 +3,9 @@ import { MissingRateError, toUsdCents } from './money';
 import { allocateFreight } from './freight';
 import { replayCost, type CostEvent } from './cost';
 import { dayKey, daysIn, inWindow, rangeWindows, type Range, type Window } from './periods';
-import { dailySeries, historyLines, monthlySeries, runningTotal, summarize, type CostLine, type DayPoint, type RunPoint, type SaleLine } from './profit';
+import { dailySeries, historyLines, monthlySeries, summarize, type CostLine, type DayPoint, type SaleLine } from './profit';
 import { warnings, type Warning } from './alerts';
+import { reorder, type Reorder } from './reorder';
 
 type Summary = ReturnType<typeof summarize> & { approximate: boolean };
 
@@ -15,8 +16,8 @@ export type Dashboard =
     status: 'ok'; today: string; windows: { current: Window; previous: Window | null };
     current: Summary; previous: Summary | null; lifetime: (Summary & { since: string }) | null;
     series: { current: DayPoint[]; bucket: 'day' | 'month' };
-    running: { points: RunPoint[]; bucket: 'day' | 'month' };
     stock: (StockInfo & { avgCostCents: number })[]; stockValueCents: number;
+    reorder: ({ productId: string; stock: number } & Reorder)[];
     warnings: Warning[]; uncategorizedFeesCents: number;
   };
 
@@ -140,20 +141,22 @@ function build(s: Snapshot, tz: string, today: string, windows: { current: Windo
   const histMonthly = (w: Window) => historyLines(s.history.filter(h => w.from.slice(0, 7) <= h.month.slice(0, 7) && h.month.slice(0, 7) <= w.to.slice(0, 7)), avg, s.rates).map(l => ({ ...l, day: l.day < w.from ? w.from : l.day }));
   const series = (w: Window): DayPoint[] => bucket === 'day' ? dailySeries(saleLines, costs, w) : monthlySeries([...saleLines, ...histMonthly(w)], costs, w);
 
-  // Running total is always lifetime: daily points, or monthly when that gets long.
-  const runBucket = life && daysIn(life).length > 400 ? 'month' : 'day';
-  const lifeSales = life ? [...saleLines, ...histMonthly(life)] : [];
-  const lifeSeries = !life ? [] : runBucket === 'day' ? dailySeries(lifeSales, costs, life) : monthlySeries(lifeSales, costs, life);
-  const running = runningTotal(lifeSeries, s.shipments.map(x => x.received_on), runBucket === 'month');
   const stockValueCents = sw.stock.reduce((n, x) => n + Math.max(0, x.stock) * avg[x.productId], 0);
+
+  // A shipment's stock move is stamped at UTC midnight, the previous day in Texas, so it takes the shipment's received day.
+  const lineDay = new Map(s.lines.map(l => [l.id, shipmentOf.get(l.shipment_id)?.received_on]));
+  const reorders = s.products.filter(p => p.active).map(p => {
+    const days = s.moves.filter(m => m.product_id === p.id).map(m => ({ day: (m.kind === 'shipment' && lineDay.get(m.ref)) || dayKey(m.at, tz), delta: m.qty_delta, sale: m.kind === 'sale' }));
+    const stock = stockOf(s.moves, p.id);
+    return { productId: p.id, stock, ...reorder(days, stock, today) };
+  }).sort((a, b) => (a.orderBy === b.orderBy ? 0 : a.orderBy === null ? 1 : b.orderBy === null ? -1 : a.orderBy < b.orderBy ? -1 : 1));
 
   return {
     status: 'ok', today, windows,
     current: side(windows.current), previous: windows.previous && side(windows.previous),
     lifetime: life && { ...side(life), since: life.from },
     series: { current: series(windows.current), bucket },
-    running: { points: running, bucket: runBucket },
-    stock: sw.stock.map(x => ({ ...x, avgCostCents: avg[x.productId] })), stockValueCents,
+    stock: sw.stock.map(x => ({ ...x, avgCostCents: avg[x.productId] })), stockValueCents, reorder: reorders,
     warnings: sw.warnings, uncategorizedFeesCents,
   };
 }

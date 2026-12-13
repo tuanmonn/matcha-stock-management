@@ -68,7 +68,9 @@ Replaying keeps old reports correct when a shipment is edited or a rate changes,
 **Revenue.** Store sales count the entered price × quantity. Etsy sales count the item price × quantity, minus any discount. Buyer shipping and sales tax are excluded (business rule: buyer shipping).
 
 **Profit (FR-14).**
-- **Shop profit (take-home):** revenue − shipments received in the period (vendor cost plus freight, dated by the day received) − packaging and gift expenses − Etsy fees − Etsy ads. It counts all money spent, not the cost of units sold, so stock bought but unsold lowers it. Margin is profit ÷ revenue. Past monthly totals (FR-18) use their cost of goods as that month's stock spend.
+- **Profit on tea sold (the dashboard's headline, from 13 December 2026):** revenue − cost of units sold − packaging and gift expenses − Etsy and Shopify fees − Etsy ads. Shipments don't count until their tins sell. Profit per tin is a product's profit ÷ its units. Ad cost per Etsy order is ads ÷ Etsy orders. Details in `docs/superpowers/specs/2026-12-13-calmer-dashboard-design.md`.
+- **Shop profit (take-home, cash):** revenue − shipments received in the period (vendor cost plus freight, dated by the day received) − packaging and gift expenses − Etsy fees − Etsy ads. It counts all money spent, not the cost of units sold, so stock bought but unsold lowers it. Margin is profit ÷ revenue. Past monthly totals (FR-18) use their cost of goods as that month's stock spend. It shows only under Business health.
+- **Reorder dates (FR-29):** per active product, pace is units sold in the last 90 days ÷ days in stock in those days (at least 14, skipping sold-out days); runs out is today + stock ÷ pace; order by is runs out − 25 days. Shipment days use `received_on`, not the UTC move time.
 - **SKU and channel profit (FR-15), unchanged:** revenue − cost of goods sold − Etsy fees linked to that SKU's orders. Fees Etsy doesn't link to an order count at shop level only, like ads and packaging, and are not split across SKUs.
 
 ## 6. Flows
@@ -115,19 +117,19 @@ Mismatches are only caught here. Etsy's `inventory.updated` event doesn't fire o
 
 - **Date filter (FR-24):** one row above everything: This week, This month (the default) or a custom range. Every figure, chart and table on the page follows it.
 - **Comparison (FR-16):** a week runs Monday to today, against the same days last week. A month runs the 1st to today, against the same days last month; a month with fewer days stops at its last day, so 1–31 March compares with 1–28 February. A custom range compares with the same number of days just before it.
-- **Dashboard order:** profit first, then margin, revenue, units sold and orders, then the chart.
-- **Chart (FR-23):** one line of cumulative shop take-home from the first activity day to today, always for the whole life of the shop whatever range is selected (monthly points if it spans over 400 days). A dot marks each day a shipment arrived, and a dashed line marks break-even. Hovering or focusing a point shows the date, the running total and that day's change, and a "Show as table" switch lists the same numbers. It's plain SVG, with no chart library. "Where the money went" is a table of money in and out, this period against the last.
+- **Dashboard order (from 13 December 2026, see `docs/superpowers/specs/2026-12-13-calmer-dashboard-design.md`):** This period (profit on tea sold, revenue, orders, average order), To do, Stock and reorder, By product, Channels, then Business health, closed on load.
+- **Running-total chart (FR-23): removed on 13 December 2026.** A large shipment kept it deeply negative. Cash take-home, "Since you started" and "Where the money went" now sit in Business health, a closed section at the bottom.
 - **Splits:** by Etsy vs store, and by SKU.
 - **Days and months:** set by the time zone in settings, which is the store's US time zone (decision Q5).
 - **Currency:** every amount converts to USD and VND using its own year's rate from `fx_rates`. If a year has no rate, the report says so and doesn't guess.
-- **Past months:** a month entered in `monthly_history` uses only those totals, so its live sales are never counted twice. A range that touches such a month includes that month's whole total and is marked approximate; the chart leaves those months out. Their cost of goods sold uses today's average unit cost.
+- **Past months:** a month entered in `monthly_history` uses only those totals, so its live sales are never counted twice. A range that touches such a month includes that month's whole total and is marked approximate. Their cost of goods sold uses today's average unit cost.
 
 ## 8. Screens
 
 | Screen | Device | Contents |
 | --- | --- | --- |
 | Record sale | Phone | Large SKU buttons with stock left, quantity, price and save. Nothing else. |
-| Dashboard | Computer | Date filter, profit summary, comparison, daily chart, splits, warnings and open issues |
+| Dashboard | Computer | Date filter, profit on tea sold and comparison, To do, stock and reorder dates, products, channels, and a closed Business health section |
 | Stock | Computer | Count, average cost, expiry dates and history per SKU. Corrections. |
 | Shipments | Computer | List and new-shipment form |
 | Sales and expenses | Computer | Sales list, expenses, and past monthly totals |

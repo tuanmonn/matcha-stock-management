@@ -121,3 +121,6 @@ describe('mismatches', () => {
 
 it.each(['shipping_transaction', 'tax_seller_services', 'buyer_fee', 'listing_refund', 'transaction_quantity_refund', 'seller_onboarding_fee'])('categorize treats %s as a fee', t => expect(categorize(t)).toBe('fee'));
 it.each(['payment_gross', 'seller_onboarding_fee_payment'])('categorize ignores %s', t => expect(categorize(t)).toBe('ignore'));
+it.each(['transaction_refund', 'shipping_transaction_refund', 'tax_seller_services_refund', 'renew_sold_auto_refund', 'REFUND_PROCESSING_FEE'])('categorize treats refund type %s as a fee credit', t => expect(categorize(t)).toBe('fee'));
+it('categorize treats the offsite ads refund as ads', () => expect(categorize('offsite_ads_fee_refund')).toBe('ads'));
+it.each(['REFUND_GROSS', 'sales_tax_refund'])('categorize ignores %s', t => expect(categorize(t)).toBe('ignore'));

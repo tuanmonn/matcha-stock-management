@@ -4,7 +4,7 @@ export type Range = { kind: 'week' } | { kind: 'month' } | { kind: 'all' } | { k
 const DAY_MS = 86_400_000;
 const ms = (day: string): number => { const [y, m, d] = day.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 const fmt = (t: number): string => new Date(t).toISOString().slice(0, 10);
-const shift = (day: string, n: number): string => fmt(ms(day) + n * DAY_MS);
+export const shift = (day: string, n: number): string => fmt(ms(day) + n * DAY_MS);
 const lastDayOf = (y: number, m: number): number => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m is 1-based
 
 export function dayKey(iso: string, timeZone: string): string {
