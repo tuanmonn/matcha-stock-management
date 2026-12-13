@@ -101,11 +101,16 @@ test('shipment in the window counts in full in take-home; sku profit does not', 
   expect(d.current.shop).toMatchObject({ stock: 12000, profit: -12000 });
   expect(d.current.byChannel.store.profit).toBe(0);
 });
-test('running total is lifetime, cumulative, with the shipment day marked', () => {
-  const d = buildDashboard(snap, now, month) as any;
-  expect(d.running.bucket).toBe('day');
-  expect(d.running.points[0]).toEqual({ day: '2026-10-01', total: -12000, change: -12000, shipment: true });
-  expect(d.running.points.at(-1)).toMatchObject({ day: '2026-11-10', total: 8000, shipment: false });
-  expect(d.running.points.filter((p: any) => p.shipment)).toHaveLength(1);
+test('profit on tea sold ignores unsold shipments but counts shop costs', () => {
+  const d = buildDashboard({ ...snap, shipments: [{ ...snap.shipments[0], received_on: '2026-11-03' }], sales: [novSale], moves: [snap.moves[0], mkMove(novSale)], expenses: [exp], ledger: [led('a', 'fee', -300), led('b', 'ads', -200)] }, now, month) as any;
+  expect(d.current.shop).toMatchObject({ stock: 12000, profit: 10000 - 12000 - 1000 - 500, soldProfit: 10000 - 2400 - 1000 - 500 });
+  expect(d.series.current.reduce((n: number, p: any) => n + p.soldProfit, 0)).toBe(10000 - 2400 - 1000 - 500);
+});
+test('reorder pace counts a shipment from its received day in the store time zone', () => {
+  const sale = mkSale('s-late', 2, '2026-11-10T15:00:00Z');
+  const moves = [{ ...snap.moves[0], at: '2026-11-03T00:00:00.000Z' }, mkMove(sale)];
+  const d = buildDashboard({ ...snap, timeZone: 'America/Chicago', shipments: [{ ...snap.shipments[0], received_on: '2026-11-03' }], sales: [sale], moves }, new Date('2026-11-20T12:00:00Z'), month) as any;
+  expect(d.reorder).toHaveLength(1);
+  expect(d.reorder[0]).toMatchObject({ productId: 'p1', stock: 8, perWeek: (2 * 7) / 18 }); // 3 to 20 Nov, not 2 to 20 Nov
 });
 test('stock on hand is valued at average cost', () => expect((buildDashboard(snap, now, month) as any).stockValueCents).toBe(6 * 1200));

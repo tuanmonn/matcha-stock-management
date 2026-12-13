@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { summarize, dailySeries, monthlySeries, historyLines, runningTotal, type SaleLine } from '@/lib/profit';
+import { summarize, dailySeries, monthlySeries, historyLines, type SaleLine } from '@/lib/profit';
 import type { HistoryRow } from '@/lib/types';
 
 const w = { from: '2026-11-01', to: '2026-11-30' };
@@ -34,13 +34,6 @@ test('fees with a product count against that sku and etsy only', () => {
 test('monthly series has a bar per month, window-clipped', () => {
   const m = monthlySeries([sale({ day: '2026-10-20' }), sale({ orderId: 'o2', day: '2026-11-02' }), sale({ orderId: 'o3', day: '2026-09-01' })], [{ day: '2026-11-03', amount: 1000, kind: 'gift' }], { from: '2026-10-15', to: '2026-11-10' });
   expect(m.map(p => [p.day, p.profit])).toEqual([['2026-10-01', 5000], ['2026-11-01', 4000]]);
-});
-test('running total accumulates and marks shipment days', () => {
-  const days = dailySeries([sale({ day: '2026-11-02' })], [{ day: '2026-11-03', amount: 9000, kind: 'stock' }], { from: '2026-11-01', to: '2026-11-04' });
-  const run = runningTotal(days, ['2026-11-03'], false);
-  expect(run.map(p => p.total)).toEqual([0, 5000, -4000, -4000]);
-  expect(run.map(p => p.shipment)).toEqual([false, false, true, false]);
-  expect(runningTotal(days.slice(0, 1), ['2026-11-20'], true)[0].shipment).toBe(true);
 });
 test('shopify fees hit only the shopify channel and the shop', () => {
   const out = summarize([sale({ channel: 'shopify' }), sale({ orderId: 'o2', channel: 'etsy' })], [{ day: '2026-11-05', amount: 300, kind: 'fee', channel: 'shopify' }], w);

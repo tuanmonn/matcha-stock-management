@@ -9,13 +9,12 @@ export type SaleLine = {
 };
 export type CostLine = { day: string; amount: number; kind: 'stock' | 'packaging' | 'gift' | 'fee' | 'ads'; productId?: string; channel?: Channel };
 export type Totals = {
-  revenue: number; cogs: number; stock: number; packaging: number; gifts: number; fees: number; ads: number; profit: number;
+  revenue: number; cogs: number; stock: number; packaging: number; gifts: number; fees: number; ads: number; profit: number; soldProfit: number;
   margin: number | null; units: number; orders: number;
 };
-export type DayPoint = { day: string; profit: number; revenue: number; units: number; orders: number };
-export type RunPoint = { day: string; total: number; change: number; shipment: boolean };
+export type DayPoint = { day: string; profit: number; soldProfit: number; revenue: number; units: number; orders: number };
 
-// Shop profit subtracts everything spent (shipments in full); SKU and channel profit use the cost of units sold.
+// Shop profit subtracts everything spent (shipments in full); SKU and channel profit use the cost of units sold. soldProfit is the cost-of-units-sold view for the whole shop.
 function totals(sales: SaleLine[], costs: CostLine[], shop = false): Totals {
   const t = { revenue: 0, cogs: 0, stock: 0, packaging: 0, gifts: 0, fees: 0, ads: 0, units: 0 };
   const orders = new Map<string, number>();
@@ -33,7 +32,8 @@ function totals(sales: SaleLine[], costs: CostLine[], shop = false): Totals {
     else t.ads += c.amount;
   }
   const profit = t.revenue - (shop ? t.stock : t.cogs) - t.packaging - t.gifts - t.fees - t.ads;
-  return { ...t, profit, margin: t.revenue === 0 ? null : profit / t.revenue, orders: [...orders.values()].reduce((a, b) => a + b, 0) };
+  const soldProfit = t.revenue - t.cogs - t.packaging - t.gifts - t.fees - t.ads;
+  return { ...t, profit, soldProfit, margin: t.revenue === 0 ? null : profit / t.revenue, orders: [...orders.values()].reduce((a, b) => a + b, 0) };
 }
 
 export function summarize(sales: SaleLine[], costs: CostLine[], w: Window) {
@@ -59,7 +59,7 @@ export function summarize(sales: SaleLine[], costs: CostLine[], w: Window) {
 export function dailySeries(sales: SaleLine[], costs: CostLine[], w: Window): DayPoint[] {
   return daysIn(w).map(day => {
     const t = totals(sales.filter(s => s.day === day), costs.filter(c => c.day === day), true);
-    return { day, profit: t.profit, revenue: t.revenue, units: t.units, orders: t.orders };
+    return { day, profit: t.profit, soldProfit: t.soldProfit, revenue: t.revenue, units: t.units, orders: t.orders };
   });
 }
 
@@ -69,18 +69,9 @@ export function monthlySeries(sales: SaleLine[], costs: CostLine[], w: Window): 
   for (let m = w.from.slice(0, 7); m <= w.to.slice(0, 7); m = addMonths(`${m}-01`, 1).slice(0, 7)) {
     const inMonth = (d: string) => d.slice(0, 7) === m && inWindow(d, w);
     const t = totals(sales.filter(s => inMonth(s.day)), costs.filter(c => inMonth(c.day)), true);
-    out.push({ day: `${m}-01`, profit: t.profit, revenue: t.revenue, units: t.units, orders: t.orders });
+    out.push({ day: `${m}-01`, profit: t.profit, soldProfit: t.soldProfit, revenue: t.revenue, units: t.units, orders: t.orders });
   }
   return out;
-}
-
-// Cumulative shop profit; a point is marked when a shipment arrived in its day (or month).
-export function runningTotal(series: DayPoint[], shipmentDays: string[], monthly: boolean): RunPoint[] {
-  let total = 0;
-  return series.map(p => ({
-    day: p.day, total: (total += p.profit), change: p.profit,
-    shipment: shipmentDays.some(d => (monthly ? d.slice(0, 7) === p.day.slice(0, 7) : d === p.day)),
-  }));
 }
 
 export function historyLines(rows: HistoryRow[], avgCostCents: Record<string, number>, rates: Rates): SaleLine[] {

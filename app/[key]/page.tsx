@@ -9,9 +9,9 @@ import { formatUsd, formatVnd, usdCentsToVnd } from '@/lib/money';
 import type { Range, Window } from '@/lib/periods';
 import type { Totals } from '@/lib/profit';
 import { buildDashboard } from '@/lib/report';
+import { LEAD_DAYS } from '@/lib/reorder';
 import type { Warning } from '@/lib/alerts';
 import type { Snapshot } from '@/lib/data';
-import Chart from './Chart';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,7 +98,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
 
   const vs = d.windows.previous ? label(d.windows.previous) : '';
   const approx = d.current.approximate ? '(approximate)' : '';
-  const spark = (m: 'profit' | 'revenue' | 'orders') => <Spark values={d.series.current.map(p => p[m])} />;
+  const spark = (m: 'soldProfit' | 'revenue' | 'orders') => <Spark values={d.series.current.map(p => p[m])} />;
   const kpi = (title: string, big: React.ReactNode, sub: React.ReactNode, delta: React.ReactNode, sp?: React.ReactNode) => (
     <div className="card kpi"><h3>{title}</h3><div className="big">{big}</div>{sub && <div className="sub">{sub}</div>}{delta}{sp}</div>
   );
@@ -106,25 +106,29 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const avg = (t: Totals) => (t.orders ? Math.round(t.revenue / t.orders) : null);
   const curAvg = avg(cur), prevAvg = prev ? avg(prev) : null;
 
-  const channel = (title: string, t: Totals) => (
+  const channel = (title: string, t: Totals, extra?: React.ReactNode) => (
     <div className="card kpi">
       <h3>{title}</h3>
       <div className="big">{formatUsd(t.profit)}</div>
       <div className="sub">Profit before shop costs</div>
       <div className="sub">{formatUsd(t.revenue)} revenue · {t.units} units · {t.orders} orders</div>
+      {extra && <div className="sub">{extra}</div>}
       {cur.revenue > 0 && <>
         <div className="bar"><span style={{ width: `${Math.max(0, Math.min(100, (t.revenue / cur.revenue) * 100))}%` }} /></div>
         <div className="sub">{Math.round((t.revenue / cur.revenue) * 100)}% of revenue</div>
       </>}
     </div>
   );
+  const etsyOrders = d.current.byChannel.etsy.orders, prevEtsyOrders = prevS?.byChannel.etsy.orders ?? 0;
+  const adsPerOrder = cur.ads > 0 && etsyOrders > 0 ? formatUsd(Math.round(cur.ads / etsyOrders)) : null;
+  const adsLine = cur.ads <= 0 ? null : adsPerOrder === null ? `${formatUsd(cur.ads)} on ads, no Etsy orders yet` : `${adsPerOrder} on ads per Etsy order${prev && prev.ads > 0 && prevEtsyOrders > 0 ? ` · ${formatUsd(Math.round(prev.ads / prevEtsyOrders))} in ${vs}` : ''}`;
   const stockOfId = new Map(d.stock.map(x => [x.productId, x.stock]));
-  const empty = { revenue: 0, cogs: 0, stock: 0, packaging: 0, gifts: 0, fees: 0, ads: 0, profit: 0, margin: null, units: 0, orders: 0 } as Totals;
+  const empty = { revenue: 0, cogs: 0, stock: 0, packaging: 0, gifts: 0, fees: 0, ads: 0, profit: 0, soldProfit: 0, margin: null, units: 0, orders: 0 } as Totals;
   const ids = new Set([...s.products.filter(p => p.active).map(p => p.id), ...Object.keys(d.current.bySku)]);
   const products = [...ids].map(id => [id, name.get(id) ?? id, d.current.bySku[id] ?? empty] as const).sort((a, b) => b[2].profit - a[2].profit);
-  const shared = d.current.byChannel.etsy.profit + d.current.byChannel.store.profit + d.current.byChannel.instagram.profit + d.current.byChannel.shopify.profit - cur.profit;
-  const sharedSku = Object.values(d.current.bySku).reduce((n, t) => n + t.profit, 0) - cur.profit;
-  const sharedNote = (v: number, by: string) => v !== 0 && <p className="muted">{by === 'channel' ? 'Etsy + Store + Instagram + Shopify' : 'Products'} minus take-home: {formatUsd(v)}. That gap is shop costs and matcha shipments, less the cost of the matcha already sold.</p>;
+  const shared = d.current.byChannel.etsy.profit + d.current.byChannel.store.profit + d.current.byChannel.instagram.profit + d.current.byChannel.shopify.profit - cur.soldProfit;
+  const sharedSku = Object.values(d.current.bySku).reduce((n, t) => n + t.profit, 0) - cur.soldProfit;
+  const sharedNote = (v: number, by: string) => v !== 0 && <p className="muted">{by === 'channel' ? 'Etsy + Store + Instagram + Shopify' : 'Products'} minus profit on tea sold: {formatUsd(v)}. That gap is ads, packaging, gifts and any fees not tied to one product or channel.</p>;
   const flow: [string, (t: Totals) => number][] = [['Matcha shipments', t => t.stock], ['Packaging', t => t.packaging], ['Gifts', t => t.gifts], ['Fees', t => t.fees], ['Ads', t => t.ads]];
   const rows = flow.filter(([, f]) => f(cur) !== 0 || (prev && f(prev) !== 0));
   const money = (v: number, cost = false) => `${cost && v !== 0 ? '−' : ''}${formatUsd(v)}`;
@@ -136,15 +140,6 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       <p className="muted">Store date: {dm(d.today)} ({s.timeZone}){sync && <> · Last Etsy sync <LocalTime iso={sync.at} /> — {sync.summary}</>} · <Link className="link" href={`${base}/activity`}>What changed?</Link></p>
 
       <p><Link className="link" href={`${base}/settle`}>Settle up: who gets what, and what Ngoc sends →</Link></p>
-
-      {life && (
-        <section className="hero">
-          <h2>Since you started</h2>
-          <div className="big">{formatUsd(life.shop.profit)}</div>
-          <div className="vnd">{vnd(life.shop.profit)} {life.approximate ? '(approximate)' : ''}</div>
-          <p>Profit since {dmy(life.since)} · {life.shop.orders} orders · {formatUsd(life.shop.revenue)} in sales{life.shop.revenue > 0 && ` · you kept ${Math.round((life.shop.profit / life.shop.revenue) * 100)}¢ of every $1`}</p>
-        </section>
-      )}
 
       <div className="seg">
         {seg('week', 'This week', `${base}?range=week`)}
@@ -164,7 +159,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
 
       <h2>This period</h2>
       <div className="kpis">
-        {kpi('Take-home', formatUsd(cur.profit), <>{vnd(cur.profit)} {approx}</>, usdDelta(cur.profit, prev?.profit ?? 0), spark('profit'))}
+        {kpi('Profit on tea sold', formatUsd(cur.soldProfit), <>{vnd(cur.soldProfit)} {approx}</>, usdDelta(cur.soldProfit, prev?.soldProfit ?? 0), spark('soldProfit'))}
         {kpi('Revenue', formatUsd(cur.revenue), approx, usdDelta(cur.revenue, prev?.revenue ?? 0), spark('revenue'))}
         {kpi('Orders', String(cur.orders), approx, prev && <Delta diff={cur.orders - prev.orders} text={`${Math.abs(cur.orders - prev.orders)} orders`} vs={vs} />, spark('orders'))}
         {kpi('Average order', curAvg === null ? '—' : formatUsd(curAvg), '', curAvg !== null && prevAvg !== null && <Delta diff={curAvg - prevAvg} text={formatUsd(Math.abs(curAvg - prevAvg))} vs={vs} />)}
@@ -173,34 +168,48 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
 
       <Todo warnings={d.warnings} name={name} s={s} uncategorizedCents={d.uncategorizedFeesCents} keyValue={key} />
 
-      <h2>Where the money went</h2>
-      {cur.revenue === 0 && rows.length === 0 && !(prev && prev.revenue !== 0) ? <p className="muted">No sales in this period.</p> : (
-        <div className="tablewrap"><table>
-          <thead><tr><th></th><th className="n">This period</th>{prev && <th className="n">{vs}</th>}</tr></thead>
-          <tbody>
-            <tr><td>Sales (money in)</td><td className="n">{money(cur.revenue)}</td>{prev && <td className="n">{money(prev.revenue)}</td>}</tr>
-            {rows.map(([l, f]) => <tr key={l}><td>{l}</td><td className="n">{money(f(cur), true)}</td>{prev && <td className="n">{money(f(prev), true)}</td>}</tr>)}
-            <tr><th>Take-home</th><th className="n">{money(cur.profit)}</th>{prev && <th className="n">{money(prev.profit)}</th>}</tr>
-          </tbody>
-        </table></div>
-      )}
-      {d.stockValueCents > 0 && <p className="muted">Still in stock: {formatUsd(d.stockValueCents)} of matcha, bought but not sold yet.</p>}
-
-      <h2>Running total since you started</h2>
-      <Chart points={d.running.points} bucket={d.running.bucket} />
+      <h2>Stock and reorder</h2>
+      <div className="tablewrap"><table>
+        <thead><tr><th>Product</th><th className="n">In stock</th><th className="n">Sells per week</th><th className="n">Runs out about</th><th className="n">Order by</th></tr></thead>
+        <tbody>{d.reorder.map(r => (
+          <tr key={r.productId}><td>{name.get(r.productId) ?? r.productId}</td><td className="n">{r.stock}</td><td className="n">{r.perWeek === null ? '—' : r.perWeek.toFixed(1)}</td><td className="n">{r.runsOut ? dmy(r.runsOut) : '—'}</td><td className="n">{r.orderBy === null ? '—' : r.orderBy === d.today ? <strong>Now</strong> : dmy(r.orderBy)}</td></tr>
+        ))}</tbody>
+      </table></div>
+      <p className="muted">A rough guide from the last 90 days of sales, skipping days you were sold out. Assumes a new order takes {LEAD_DAYS} days to arrive.</p>
 
       <h2>By product</h2>
       <div className="tablewrap"><table>
-        <thead><tr><th>Product</th><th className="n">Profit</th><th className="n">Units</th><th className="n">Margin</th><th className="n">Stock left</th></tr></thead>
+        <thead><tr><th>Product</th><th className="n">Profit</th><th className="n">Profit per tin</th><th className="n">Units</th><th className="n">Margin</th><th className="n">Stock left</th></tr></thead>
         <tbody>{products.map(([id, k, t]) => (
-          <tr key={id}><td>{k}</td><td className="n">{formatUsd(t.profit)}</td><td className="n">{t.units}</td><td className="n">{pct(t.margin)}</td><td className="n">{stockOfId.get(id) ?? '—'}</td></tr>
+          <tr key={id}><td>{k}</td><td className="n">{formatUsd(t.profit)}</td><td className="n">{t.units ? formatUsd(Math.round(t.profit / t.units)) : '—'}</td><td className="n">{t.units}</td><td className="n">{pct(t.margin)}</td><td className="n">{stockOfId.get(id) ?? '—'}</td></tr>
         ))}</tbody>
       </table></div>
       {sharedNote(sharedSku, 'product')}
 
       <h2>Channels</h2>
-      <div className="pair">{channel('Etsy', d.current.byChannel.etsy)}{channel('Store', d.current.byChannel.store)}{channel('Instagram', d.current.byChannel.instagram)}{channel('Shopify', d.current.byChannel.shopify)}</div>
+      <div className="pair">{channel('Etsy', d.current.byChannel.etsy, adsLine)}{channel('Store', d.current.byChannel.store)}{channel('Instagram', d.current.byChannel.instagram)}{channel('Shopify', d.current.byChannel.shopify)}</div>
       {sharedNote(shared, 'channel')}
+
+      <details className="sub">
+        <summary>Business health</summary>
+        {life && <>
+          <h3>Since you started</h3>
+          <p><strong>{formatUsd(life.shop.profit)}</strong> · {vnd(life.shop.profit)} {life.approximate ? '(approximate)' : ''}</p>
+          <p>Cash take-home since {dmy(life.since)} · {life.shop.orders} orders · {formatUsd(life.shop.revenue)} in sales{life.shop.revenue > 0 && ` · you kept ${Math.round((life.shop.profit / life.shop.revenue) * 100)}¢ of every $1`}</p>
+        </>}
+        <h3>Where the money went</h3>
+        {cur.revenue === 0 && rows.length === 0 && !(prev && prev.revenue !== 0) ? <p className="muted">No sales in this period.</p> : (
+          <div className="tablewrap"><table>
+            <thead><tr><th></th><th className="n">This period</th>{prev && <th className="n">{vs}</th>}</tr></thead>
+            <tbody>
+              <tr><td>Sales (money in)</td><td className="n">{money(cur.revenue)}</td>{prev && <td className="n">{money(prev.revenue)}</td>}</tr>
+              {rows.map(([l, f]) => <tr key={l}><td>{l}</td><td className="n">{money(f(cur), true)}</td>{prev && <td className="n">{money(f(prev), true)}</td>}</tr>)}
+              <tr><th>Take-home (cash)</th><th className="n">{money(cur.profit)}</th>{prev && <th className="n">{money(prev.profit)}</th>}</tr>
+            </tbody>
+          </table></div>
+        )}
+        {d.stockValueCents > 0 && <p className="muted">Still in stock: {formatUsd(d.stockValueCents)} of matcha, bought but not sold yet.</p>}
+      </details>
     </>
   );
 }
